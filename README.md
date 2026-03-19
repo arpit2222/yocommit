@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# YO Commit — Habit-Backed DeFi Savings
 
-## Getting Started
+YO Commit is a consumer-first savings experience powered by the YO Protocol. Users stake funds against a personal habit, earn yield in YO vaults while the commitment runs, and redeem principal + yield on completion. If they fail, their lock period extends automatically.
 
-First, run the development server:
+## Why It Wins
+- **UX Simplicity:** Create → Deposit → Complete → Redeem.
+- **Creativity & Growth:** Behavioral savings + proof-of-commit, not just a vault dashboard.
+- **Quality of Integration:** Real on-chain deposit/redeem flows using the YO SDK.
+- **Risk & Trust:** Non-custodial UX with clear disclosures and explorer links.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Tech Stack
+- Next.js 14 + TypeScript + Tailwind
+- wagmi + viem for wallet connection
+- **@yo-protocol/core** for vault discovery and deposit/redeem preparation
+
+## YO SDK Usage (Required)
+YO Commit uses `@yo-protocol/core` to prepare transactions and interact with live YO vaults on Base.
+
+Key SDK calls:
+- `createYoClient({ chainId: 8453 })`
+- `prepareDepositWithApproval(...)`
+- `prepareRedeemWithApproval(...)`
+- `getShareBalance(...)`
+- `VAULTS` registry for vault address + token info
+
+Example (from `src/components/YoCommitApp.tsx`):
+
+```ts
+const yo = createYoClient({ chainId: 8453 });
+
+const txs = await yo.prepareDepositWithApproval({
+  vault: VAULTS.yoUSD.address,
+  token: VAULTS.yoUSD.underlying.address[8453],
+  owner: userAddress,
+  recipient: userAddress,
+  amount: parseTokenAmount("25", 6),
+  slippageBps: 50,
+});
+
+for (const tx of txs) {
+  const hash = await walletClient.sendTransaction({
+    to: tx.to,
+    data: tx.data,
+    value: tx.value,
+  });
+  await yo.waitForTransaction(hash);
+}
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Running Locally
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+cd yo-commit
+npm install
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Notes
+- All habit data is stored in localStorage (no backend).
+- Evidence uploads stay in-browser (privacy-first).
+- Base is the default chain (`chainId: 8453`).
+- Demo Mode can be toggled in the UI (or via `?demo=1`) to shorten habits for quick testing.
+- Buddy attest is optional and uses wallet signatures locally (no backend).
+- “Add Demo Habit” inserts a local-only card so you can showcase the UI without onchain txs.
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Demo Script (3 minutes)
+1. Connect wallet
+2. Create habit → deposit via YO
+3. Show BaseScan transaction
+4. Complete habit → redeem
+5. Show statement view + trust panel
